@@ -45,21 +45,20 @@ def get_posts(request):
     
 
 # Create a Post (POST)
-@csrf_exempt
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from django.http import JsonResponse
+from .models import Post
+import json
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def create_post(request):
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
-            author = User.objects.get(id=data['author'])
-            post = Post.objects.create(content=data['content'], author=author)
-            return JsonResponse({'id': post.id, 'message': 'Post created successfully'}, status=201)
-        except User.DoesNotExist:
-            return JsonResponse({'error': 'Author not found.'}, status=404)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
-        
-    # HANDLE NON-POST REQUESTS
-    return JsonResponse(
-        {'error': 'Method not allowed. Use POST.'},
-        status=405
-    )
+    try:
+        data = request.data
+        post = Post.objects.create(content=data['content'], author=request.user)
+        return JsonResponse({'id': post.id, 'message': 'Post created successfully'}, status=201)
+    except KeyError:
+        return JsonResponse({'error': 'Missing content field'}, status=400)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
